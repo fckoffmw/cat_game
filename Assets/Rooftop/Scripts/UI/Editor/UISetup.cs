@@ -13,7 +13,7 @@ using UnityEngine.UI;
 
 namespace Rooftop.UI.Editor
 {
-    public static class UISetup
+    public static partial class UISetup
     {
         const string ScenePath = "Assets/Rooftop/VentRoof.unity";
         const string CanvasName = "GameUICanvas";
@@ -32,6 +32,7 @@ namespace Rooftop.UI.Editor
             {
                 if (!existing.GetComponent<MainMenuUI>())
                     throw new InvalidOperationException("GameUICanvas already exists without MainMenuUI; nothing changed.");
+                InstallServerBrowser();
                 Selection.activeGameObject = existing;
                 return;
             }
@@ -119,6 +120,7 @@ namespace Rooftop.UI.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             AssetDatabase.SaveAssets();
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Failed to save VentRoof.");
+            InstallServerBrowser();
             Selection.activeGameObject = root;
             Debug.Log("Game UI created and saved in VentRoof. Scoreboard is a placeholder; call VictoryUI.ShowResult from a future public match adapter.");
         }

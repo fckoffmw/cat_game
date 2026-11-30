@@ -12,11 +12,13 @@ namespace Rooftop.UI
         [SerializeField] VictoryUI victory;
         [SerializeField] GameObject scoreboard;
         [SerializeField] TMP_Text status;
+        [SerializeField] SteamServerBrowser steamBrowser;
         bool wasListening;
 
         void Start()
         {
             settings.Initialize();
+            if (steamBrowser) steamBrowser.SetBackAction(Show);
             Show();
         }
 
@@ -27,6 +29,7 @@ namespace Rooftop.UI
             if (listening)
             {
                 panel.SetActive(false);
+                if (steamBrowser && steamBrowser.gameObject.activeSelf) steamBrowser.gameObject.SetActive(false);
                 settings.Hide();
             }
             else if (wasListening) Show();
@@ -60,6 +63,13 @@ namespace Rooftop.UI
             else SetStatus("Не удалось запустить соединение.");
         }
 
+        public void OpenSteamBrowser()
+        {
+            if (!steamBrowser) return;
+            panel.SetActive(false);
+            steamBrowser.gameObject.SetActive(true);
+        }
+
         public void OpenSettings()
         {
             panel.SetActive(false);
@@ -68,6 +78,7 @@ namespace Rooftop.UI
 
         public void Show()
         {
+            if (steamBrowser) steamBrowser.gameObject.SetActive(false);
             settings.Hide();
             victory.Hide();
             panel.SetActive(true);
