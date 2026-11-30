@@ -9,7 +9,7 @@
 На Linux положите `Rooftop_Server_PR7.tar.gz` и `SHA256SUMS` в `Builds/` внутри клона. Проверьте архив и распакуйте его из корня проекта.
 
 ```sh
-(cd Builds && sha256sum -c --ignore-missing SHA256SUMS && tar -xzf Rooftop_Server_PR7.tar.gz)
+(cd Builds && sha256sum -c --ignore-missing SHA256SUMS && tar --exclude='*/._*' -xzf Rooftop_Server_PR7.tar.gz)
 test -f Builds/PR7_LinuxServer/Rooftop.x86_64
 ```
 
@@ -34,7 +34,7 @@ Tools/build_pr7.sh windows
 Упакуйте сборки из корня проекта и запишите их SHA‑256.
 
 ```sh
-tar -czf Builds/Rooftop_Server_PR7.tar.gz -C Builds PR7_LinuxServer
+COPYFILE_DISABLE=1 tar -czf Builds/Rooftop_Server_PR7.tar.gz -C Builds PR7_LinuxServer
 ditto -c -k --keepParent Builds/PR7_macOS/Rooftop.app Builds/Rooftop_macOS_PR7.zip
 (cd Builds && shasum -a 256 Rooftop_Server_PR7.tar.gz Rooftop_macOS_PR7.zip)
 ```
@@ -65,7 +65,7 @@ docker inspect -f 'user={{.Config.User}} restart={{.RestartCount}}' \
 python3 Tools/check_pr7.py "/путь/к/исполняемому/файлу" Logs/pr7-run --host IPV4_VM --port 7777
 ```
 
-Для macOS можно добавить `--screenshots`. Для демонстрации с ноутбуков управляйте двумя котами вручную.
+Для macOS можно добавить `--screenshots`. В Linux используйте графический сеанс или `xvfb-run` с тем же флагом. Для демонстрации с ноутбуков управляйте двумя котами вручную.
 
 Для Steam остановите IP-профиль, чтобы освободить игровой порт. Скрипт с помощью `curl` и `unzip` скачает Linux x86_64 `steamclient.so` из пакета Valve SteamCMD и проверит SHA‑256. Можно задать `ROOF_STEAMCLIENT_PATH` с абсолютным путём к библиотеке из собственной установки SteamCMD. [Steamworks Game Servers](https://partner.steamgames.com/doc/features/multiplayer/game_servers).
 

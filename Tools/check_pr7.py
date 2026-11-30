@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 from pathlib import Path
+import sys
 
 from check_practice import wait_for
 
@@ -19,8 +20,10 @@ async def check(args):
             if args.screenshots:
                 display = ["-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "800",
                            "-roofCapture", str((args.output / f"ip-client-{role}.png").resolve())]
+                if sys.platform == "linux":
+                    display.append("-force-glcore")
             process = await asyncio.create_subprocess_exec(
-                str(args.player.resolve()), *display, "-client", "-roofPR7Probe", role,
+                str(args.player.resolve()), *display, "-noaudio", "-client", "-roofPR7Probe", role,
                 "-roofProbeAddress", args.host, "-roofPort", str(args.port), "-logFile", str(log),
                 stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
             )
