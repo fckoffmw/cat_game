@@ -1,0 +1,26 @@
+30 ноября 2026 · два macOS Player на одном Mac · IP 127.0.0.1:18777 · отдельный серверный процесс macOS
+
+
+server
+PR7 SERVER_READY scene=VentRoof udp=18777 driver=EncryptedTransport host=False localPlayer=False
+PR7 PLAYER_JOIN id=1 players=1
+PR7 ROUND_STARTED players=2
+PR7 PLAYER_JOIN id=2 players=2
+PR7 FISH_DELIVERED id=1 slot=0 score=1
+PR7 FISH_DELIVERED id=2 slot=1 score=1
+PR7 PLAYER_LEAVE id=1
+PR7 FISH_DELIVERED id=2 slot=1 score=2
+PR7 PLAYER_LEAVE id=2
+PR7 SERVER_STOP_REQUESTED
+
+client-A
+PR7 PROBE_JOINED role=A id=1
+PR7 PROBE_MOVEMENT role=A local_moved=true peer_moved=true
+PR7 PROBE_BOTH_SCORED role=A own=1 peer=1
+PR7 PROBE_LEFT role=A
+
+client-B
+PR7 PROBE_JOINED role=B id=2
+PR7 PROBE_MOVEMENT role=B local_moved=true peer_moved=true
+PR7 PROBE_BOTH_SCORED role=B own=1 peer=1
+PR7 PROBE_SURVIVOR role=B score=2 round=Playing

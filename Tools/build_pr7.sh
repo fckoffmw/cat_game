@@ -14,7 +14,8 @@ esac
 mkdir -p "$project/Logs"
 log="$project/Logs/pr7-$1-build.log"
 echo "Unity build log: $log"
-# The Unity 6.3 Linux toolchain migration can block batch startup. These builds use Mono.
-UNITY_DISABLE_LINUX_TOOLCHAIN_MIGRATOR=1 "$unity" -quit -batchmode -nographics -projectPath "$project" -buildTarget "$target" \
+# Unity 6.3 can block batch startup while resolving the IL2CPP toolchain. These builds use Mono.
+UNITY_DISABLE_LINUX_TOOLCHAIN_MIGRATOR=1 UNITY_DISABLE_LINUX_AUTO_TOOLCHAIN_INSTALLATION=1 \
+    "$unity" -quit -batchmode -nographics -projectPath "$project" -buildTarget "$target" \
     -standaloneBuildSubtarget "$subtarget" -executeMethod "Rooftop.Editor.BuildLinuxServer.$method" -logFile "$log"
 grep -F "BUILD SUCCESS" "$log"
