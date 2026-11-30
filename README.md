@@ -2,7 +2,7 @@
 
 Учебный многопользовательский 3D-прототип для ПР‑4–7. Редактор Unity **6000.3.10f1**, Netcode for GameObjects **2.7.0**. Версии зависимостей закреплены в Packages/packages-lock.json.
 
-**ПР‑7** · [Сборка и запуск Linux-сервера в Docker](docs/Dedicated_Server_PR7.md) · [Отчёт и сценарий защиты](docs/PR7_Report_and_Defense.md)
+**ПР‑7** · [Как сдаём](README_PR7_DEMO.md) · [Что мы сделали](README_PR7_OVERVIEW.md) · [Техническая инструкция](docs/Dedicated_Server_PR7.md) · [Подробный отчёт](docs/PR7_Report_and_Defense.md)
 
 ## Как играть
 
