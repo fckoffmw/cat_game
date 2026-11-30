@@ -21,14 +21,29 @@ namespace Rooftop.UI
         [SerializeField] Button rowTemplate;
         [SerializeField] ScrollRect results;
         [SerializeField] TMP_Text status;
+        [SerializeField] TMP_Text modeLabel;
 
-        readonly IServerDirectory directory = new PreviewServerDirectory();
-        readonly IClientSession clientSession = new PreviewClientSession();
+        IServerDirectory directory;
+        IClientSession clientSession;
+        bool previewMode;
         readonly List<Button> rows = new();
         CancellationTokenSource operation;
         ServerListing selection;
         ServerListing activeSession;
         TMP_Text joinCaption;
+
+        void Awake()
+        {
+            previewMode = Array.IndexOf(Environment.GetCommandLineArgs(), "-roofSteamPreview") >= 0;
+            if (previewMode)
+            {
+                directory = new PreviewServerDirectory();
+                clientSession = new PreviewClientSession();
+            }
+            else directory = new SteamServerDirectory();
+        }
+
+        void OnDestroy() => (directory as IDisposable)?.Dispose();
 
         void OnEnable()
         {
@@ -36,6 +51,7 @@ namespace Rooftop.UI
             ClearResults();
             RefreshControls();
             status.richText = false;
+            modeLabel.text = previewMode ? "Тестовый режим" : $"Поиск Steam - App ID {SteamServerDirectory.AppId}";
             status.text = "Нажмите кнопку поиска.";
             if (EventSystem.current) EventSystem.current.SetSelectedGameObject(searchButton.gameObject);
         }
@@ -73,13 +89,19 @@ namespace Rooftop.UI
                     await clientSession.LeaveAsync(token);
                     token.ThrowIfCancellationRequested();
                     activeSession = null;
-                    status.text = "Вы вышли из тестовой сессии. Можно войти снова.";
+                    status.text = "Вы вышли из сессии. Можно войти снова.";
                 });
                 return;
             }
 
             var server = selection;
             if (server == null || server.IsFull) return;
+            if (clientSession == null)
+            {
+                status.text = $"Адрес сервера: {server.Host}:{server.GamePort}\n" +
+                    "Игровой вход через Steam ещё не подключён.";
+                return;
+            }
             RunOperation("Подключение…", "Ошибка подключения. Повторите попытку.", async token =>
             {
                 var result = await clientSession.JoinAsync(server, token);
@@ -91,8 +113,17 @@ namespace Rooftop.UI
                     return;
                 }
                 activeSession = server;
-                status.text = $"Тестовый вход выполнен.\nАдрес: {server.Host}:{server.GamePort}";
+                var connected = previewMode ? "Тестовый вход выполнен." : "Подключение установлено.";
+                status.text = $"{connected}\nАдрес: {server.Host}:{server.GamePort}";
             });
+        }
+
+        // The Steam transport can supply its join and leave implementation after integration.
+        internal void SetSessionTransport(IClientSession session)
+        {
+            if (previewMode) return;
+            clientSession = session;
+            if (isActiveAndEnabled) RefreshControls();
         }
 
         bool CanStart() => isActiveAndEnabled && operation == null;
@@ -108,6 +139,12 @@ namespace Rooftop.UI
                 await run(request.Token);
             }
             catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+            catch (SteamDiscoveryException error)
+            {
+                if (operation != request) return;
+                status.text = error.Message;
+                if (error.InnerException != null) Debug.LogWarning($"PR7 STEAM_CLIENT_INIT_FAILED {error.InnerException.Message}", this);
+            }
             catch (Exception error)
             {
                 if (operation != request) return;
@@ -131,7 +168,8 @@ namespace Rooftop.UI
             searchButton.interactable = !waiting && !joined;
             joinButton.interactable = !waiting && (joined || (selection != null && !selection.IsFull));
             backButton.interactable = !joined;
-            joinCaption.text = joined ? "Выйти из сессии" : "Проверить вход";
+            joinCaption.text = joined ? "Выйти из сессии" : previewMode ? "Проверить вход" :
+                clientSession == null ? "Адрес сервера" : "Подключиться";
             foreach (var row in rows) row.interactable = !waiting && !joined;
         }
 

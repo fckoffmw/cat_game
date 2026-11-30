@@ -52,7 +52,7 @@ namespace Rooftop.UI.Editor
             var panel = Panel("SteamServerBrowser", parent, true);
             var card = Card(panel.transform, new Vector2(760, 680));
             Label("Сессии Steam", card.transform, 42, 62);
-            Label("Тестовый режим", card.transform, 23, 36);
+            var mode = Label("Поиск Steam", card.transform, 23, 36);
             var search = Button("Найти серверы", card.transform);
             var results = CreateServerList(card.transform);
             var status = Label("", card.transform, 22, 72);
@@ -69,6 +69,7 @@ namespace Rooftop.UI.Editor
             Bind(browser, "rowTemplate", row);
             Bind(browser, "results", results);
             Bind(browser, "status", status);
+            Bind(browser, "modeLabel", mode);
             UnityEventTools.AddPersistentListener(search.onClick, browser.Search);
             UnityEventTools.AddPersistentListener(join.onClick, browser.JoinOrLeave);
             panel.SetActive(false);
