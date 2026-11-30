@@ -10,6 +10,8 @@ namespace Rooftop
     [RequireComponent(typeof(NetworkManager))]
     public sealed class RoofConnection : MonoBehaviour
     {
+        enum SessionMode { Client, Host, DedicatedServer }
+
         static readonly string[] BoxNames = { "Бирюзовая", "Розовая", "Оранжевая" };
         static readonly Color[] BoxColors =
         {
@@ -27,6 +29,7 @@ namespace Rooftop
         string address = "127.0.0.1";
         string port = "7777";
         string status = "";
+        bool dedicatedServer;
 
         void Awake()
         {
@@ -50,12 +53,24 @@ namespace Rooftop
             else response.Reason = "Лобби заполнено.";
         }
 
-        public bool StartSession(bool host, string ip, ushort udpPort, bool enableMatch = true)
+        public bool StartSession(bool host, string ip, ushort udpPort, bool enableMatch = true) =>
+            StartSession(host ? SessionMode.Host : SessionMode.Client, ip, udpPort, enableMatch);
+
+        internal bool StartDedicatedServer(ushort udpPort) =>
+            StartSession(SessionMode.DedicatedServer, "127.0.0.1", udpPort, true);
+
+        bool StartSession(SessionMode mode, string ip, ushort udpPort, bool enableMatch)
         {
             if (manager.IsListening) return false;
+            bool runsServer = mode != SessionMode.Client;
+            if (runsServer && enableMatch && !matchPrefab)
+            {
+                Debug.LogError("RoofMatch prefab missing from Resources.");
+                return false;
+            }
             approvedPlayers.Clear();
             manager.NetworkConfig.ConnectionApproval = true;
-            manager.ConnectionApprovalCallback = host ? Approve : null;
+            manager.ConnectionApprovalCallback = runsServer ? Approve : null;
             manager.GetComponent<UnityTransport>().SetConnectionData(ip, udpPort, "0.0.0.0");
             bool plaintext = Array.IndexOf(Environment.GetCommandLineArgs(), "-roofPlaintext") >= 0;
             if (!plaintext)
@@ -65,8 +80,13 @@ namespace Rooftop
                 manager.NetworkConfig.NetworkTransport = encrypted;
             }
             else manager.NetworkConfig.NetworkTransport = GetComponent<UnityTransport>();
-            if (!host) return manager.StartClient();
-            if (!manager.StartHost()) return false;
+            if (!runsServer) return manager.StartClient();
+            dedicatedServer = mode == SessionMode.DedicatedServer;
+            if (!(dedicatedServer ? manager.StartServer() : manager.StartHost()))
+            {
+                dedicatedServer = false;
+                return false;
+            }
             if (largeRoof)
             {
                 for (int section = 0; section < 6; section++)
@@ -90,7 +110,7 @@ namespace Rooftop
 
         void OnGUI()
         {
-            if (!manager) return;
+            if (!manager || dedicatedServer) return;
             float height = manager.IsListening ? 162 : 250;
             GUILayout.BeginArea(new Rect(12, 12, 310, height), GUI.skin.box);
             if (manager.IsListening) DrawSession();
@@ -168,7 +188,7 @@ namespace Rooftop
         {
             if (!manager.IsHost)
             {
-                GUILayout.Label("Ожидаем хоста");
+                GUILayout.Label("Ожидаем начала раунда");
                 return;
             }
 
