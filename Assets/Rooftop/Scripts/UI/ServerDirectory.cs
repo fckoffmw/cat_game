@@ -67,13 +67,13 @@ namespace Rooftop.UI
         readonly ServerListing[] servers =
         {
             new("Rooftop", "VentRoof", "127.0.0.1", 7777, 1, 3,
-                new[] { SteamServerBrowser.ProjectTag, SteamServerBrowser.BuildTag }),
+                new[] { SteamServerManager.ProjectTag, SteamServerManager.BuildTag }),
             new("Rooftop (заполнен)", "VentRoof", "127.0.0.1", 7778, 3, 3,
-                new[] { SteamServerBrowser.ProjectTag, SteamServerBrowser.BuildTag }),
+                new[] { SteamServerManager.ProjectTag, SteamServerManager.BuildTag }),
             new("Rooftop (недоступен)", "VentRoof", "127.0.0.1", PreviewClientSession.UnavailablePort, 0, 3,
-                new[] { SteamServerBrowser.ProjectTag, SteamServerBrowser.BuildTag }),
+                new[] { SteamServerManager.ProjectTag, SteamServerManager.BuildTag }),
             new("Rooftop (старая версия)", "VentRoof", "127.0.0.1", 7779, 0, 3,
-                new[] { SteamServerBrowser.ProjectTag, "build_pr6" })
+                new[] { SteamServerManager.ProjectTag, "build_pr6" })
         };
 
         public async Task<IReadOnlyList<ServerListing>> SearchAsync(CancellationToken token)

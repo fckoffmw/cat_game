@@ -13,7 +13,8 @@ namespace Rooftop.UI
         [SerializeField] GameObject scoreboard;
         [SerializeField] TMP_Text status;
         [SerializeField] SteamServerBrowser steamBrowser;
-        bool wasListening;
+        bool wasInGame;
+        bool wasSteam;
 
         void Start()
         {
@@ -26,15 +27,29 @@ namespace Rooftop.UI
         {
             var manager = NetworkManager.Singleton;
             bool listening = manager && manager.IsListening;
-            if (listening)
+            bool usingSteam = listening && manager.NetworkConfig.NetworkTransport is SteamSocketsTransport;
+            bool inGame = listening && (!usingSteam || manager.IsConnectedClient);
+            if (inGame)
             {
                 panel.SetActive(false);
-                if (steamBrowser && steamBrowser.gameObject.activeSelf) steamBrowser.gameObject.SetActive(false);
+                if (steamBrowser && steamBrowser.gameObject.activeSelf && (!usingSteam || !steamBrowser.OperationPending))
+                    steamBrowser.gameObject.SetActive(false);
                 settings.Hide();
+                wasInGame = true;
+                wasSteam = usingSteam;
             }
-            else if (wasListening) Show();
-            if (scoreboard) scoreboard.SetActive(listening);
-            wasListening = listening;
+            else if (wasInGame && !listening)
+            {
+                wasInGame = false;
+                Show();
+                if (wasSteam && steamBrowser)
+                {
+                    OpenSteamBrowser();
+                    steamBrowser.ShowAfterDisconnect(manager ? manager.DisconnectReason : "");
+                    Debug.Log("PR7 STEAM_SESSION_ENDED");
+                }
+            }
+            if (scoreboard) scoreboard.SetActive(inGame && !RoofMatch.Instance);
         }
 
         public void CreateGame() => StartSession(true);

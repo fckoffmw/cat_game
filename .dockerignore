@@ -1,0 +1,11 @@
+**
+!deploy/
+!deploy/Dockerfile
+!deploy/run-server.sh
+!Builds/
+!Builds/PR7_LinuxServer/
+!Builds/PR7_LinuxServer/**
+**/*_BurstDebugInformation_DoNotShip
+**/*.pdb
+**/*.debug
+**/.DS_Store

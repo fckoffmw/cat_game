@@ -1,0 +1,40 @@
+x-rooftop: &rooftop
+  platform: linux/amd64
+  image: rooftop-pr7:local
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+    platforms: [linux/amd64]
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 20s
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging:
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  ip:
+    <<: *rooftop
+    profiles: [ip]
+    command: ["-noSteam", "-roofPort", "${ROOF_GAME_PORT:-7777}"]
+    ports:
+      - "${ROOF_BIND:-0.0.0.0}:${ROOF_GAME_PORT:-7777}:${ROOF_GAME_PORT:-7777}/udp"
+  steam:
+    <<: *rooftop
+    profiles: [steam]
+    command: ["-roofPort", "${ROOF_GAME_PORT:-7777}", "-steamQueryPort", "${ROOF_QUERY_PORT:-27015}"]
+    ports:
+      - "${ROOF_BIND:-0.0.0.0}:${ROOF_GAME_PORT:-7777}:${ROOF_GAME_PORT:-7777}/udp"
+      - "${ROOF_BIND:-0.0.0.0}:${ROOF_QUERY_PORT:-27015}:${ROOF_QUERY_PORT:-27015}/udp"
+    volumes:
+      - type: bind
+        source: ${ROOF_STEAMCLIENT_PATH:-./steam-runtime/steamclient.so}
+        target: /home/rooftop/.steam/sdk64/steamclient.so
+        read_only: true
+        bind:
+          create_host_path: false

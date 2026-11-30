@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
 using Rooftop.Crypto;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -54,14 +55,17 @@ namespace Rooftop
         }
 
         public bool StartSession(bool host, string ip, ushort udpPort, bool enableMatch = true) =>
-            StartSession(host ? SessionMode.Host : SessionMode.Client, ip, udpPort, enableMatch);
+            StartSession(host ? SessionMode.Host : SessionMode.Client, ip, udpPort, enableMatch, false);
 
-        internal bool StartDedicatedServer(ushort udpPort) =>
-            StartSession(SessionMode.DedicatedServer, "127.0.0.1", udpPort, true);
+        internal bool StartDedicatedServer(ushort udpPort, bool useSteam) =>
+            StartSession(SessionMode.DedicatedServer, "0.0.0.0", udpPort, true, useSteam);
 
-        bool StartSession(SessionMode mode, string ip, ushort udpPort, bool enableMatch)
+        internal bool StartSteamClient(string ip, ushort udpPort) =>
+            StartSession(SessionMode.Client, ip, udpPort, true, true);
+
+        bool StartSession(SessionMode mode, string ip, ushort udpPort, bool enableMatch, bool useSteam)
         {
-            if (manager.IsListening) return false;
+            if (manager.IsListening || manager.ShutdownInProgress) return false;
             bool runsServer = mode != SessionMode.Client;
             if (runsServer && enableMatch && !matchPrefab)
             {
@@ -71,15 +75,27 @@ namespace Rooftop
             approvedPlayers.Clear();
             manager.NetworkConfig.ConnectionApproval = true;
             manager.ConnectionApprovalCallback = runsServer ? Approve : null;
-            manager.GetComponent<UnityTransport>().SetConnectionData(ip, udpPort, "0.0.0.0");
-            bool plaintext = Array.IndexOf(Environment.GetCommandLineArgs(), "-roofPlaintext") >= 0;
-            if (!plaintext)
+            if (useSteam)
             {
-                var encrypted = GetComponent<EncryptedTransport>();
-                if (!encrypted) encrypted = gameObject.AddComponent<EncryptedTransport>();
-                manager.NetworkConfig.NetworkTransport = encrypted;
+                if (!IPAddress.TryParse(ip, out var target) || udpPort == 0) return false;
+                var transport = GetComponent<SteamSocketsTransport>();
+                if (!transport) transport = gameObject.AddComponent<SteamSocketsTransport>();
+                transport.Configure(target, udpPort);
+                manager.NetworkConfig.NetworkTransport = transport;
             }
-            else manager.NetworkConfig.NetworkTransport = GetComponent<UnityTransport>();
+            else
+            {
+                var udp = GetComponent<UnityTransport>();
+                udp.SetConnectionData(ip, udpPort, "0.0.0.0");
+                var transport = (NetworkTransport)udp;
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "-roofPlaintext") < 0)
+                {
+                    var encrypted = GetComponent<EncryptedTransport>();
+                    if (!encrypted) encrypted = gameObject.AddComponent<EncryptedTransport>();
+                    transport = encrypted;
+                }
+                manager.NetworkConfig.NetworkTransport = transport;
+            }
             if (!runsServer) return manager.StartClient();
             dedicatedServer = mode == SessionMode.DedicatedServer;
             if (!(dedicatedServer ? manager.StartServer() : manager.StartHost()))
@@ -111,6 +127,8 @@ namespace Rooftop
         void OnGUI()
         {
             if (!manager || dedicatedServer) return;
+            if (manager.IsListening && !manager.IsConnectedClient &&
+                manager.NetworkConfig.NetworkTransport is SteamSocketsTransport) return;
             float height = manager.IsListening ? 162 : 250;
             GUILayout.BeginArea(new Rect(12, 12, 310, height), GUI.skin.box);
             if (manager.IsListening) DrawSession();

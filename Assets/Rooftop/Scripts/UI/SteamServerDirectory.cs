@@ -14,16 +14,15 @@ namespace Rooftop.UI
 
     internal sealed class SteamServerDirectory : IServerDirectory, IDisposable
     {
-        internal const uint AppId = 480;
         bool ownsSteamClient;
 
         public async Task<IReadOnlyList<ServerListing>> SearchAsync(CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            EnsureSteamClient();
+            EnsureAvailable();
 
-            using var query = new Internet { AppId = AppId };
-            query.AddFilter("gametype", SteamServerBrowser.ProjectTag);
+            using var query = new Internet { AppId = SteamServerManager.AppId };
+            query.AddFilter("gametype", SteamServerManager.ProjectTag);
             var pending = query.RunQueryAsync(10);
             // Unity cancels from the UI thread. Dispose cancels and releases the native query.
             using var cancellation = token.Register(query.Dispose);
@@ -38,20 +37,28 @@ namespace Rooftop.UI
                 if (server.Address == null || server.ConnectionPort < 1 || server.ConnectionPort > ushort.MaxValue)
                     continue;
                 int? ping = server.Ping >= 0 && server.Ping < int.MaxValue ? server.Ping : null;
+                var tags = server.Tags ?? Array.Empty<string>();
+                int players = server.Players;
+                foreach (var tag in tags)
+                {
+                    const string prefix = SteamServerManager.PlayerCountPrefix;
+                    if (tag.StartsWith(prefix, StringComparison.Ordinal) &&
+                        int.TryParse(tag.Substring(prefix.Length), out int count) && count >= 0)
+                        players = count;
+                }
                 servers.Add(new ServerListing(server.Name, server.Map, server.Address.ToString(),
-                    (ushort)server.ConnectionPort, server.Players, server.MaxPlayers,
-                    server.Tags ?? Array.Empty<string>(), ping));
+                    (ushort)server.ConnectionPort, players, server.MaxPlayers, tags, ping));
             }
             return servers;
         }
 
-        void EnsureSteamClient()
+        internal void EnsureAvailable()
         {
             if (!SteamClient.IsValid)
             {
                 try
                 {
-                    SteamClient.Init(AppId);
+                    SteamClient.Init(SteamServerManager.AppId);
                     ownsSteamClient = SteamClient.IsValid;
                 }
                 catch (Exception error)
@@ -62,7 +69,7 @@ namespace Rooftop.UI
 
             if (!SteamClient.IsValid || !SteamClient.IsLoggedOn)
                 throw new SteamDiscoveryException("Steam недоступен. Откройте Steam и войдите в аккаунт.");
-            if (SteamClient.AppId.Value != AppId)
+            if (SteamClient.AppId.Value != SteamServerManager.AppId)
                 throw new SteamDiscoveryException("Steam запущен с другим App ID. Перезапустите игру.");
         }
 
