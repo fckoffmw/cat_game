@@ -3,6 +3,12 @@ set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 destination="$root/deploy/steam-runtime"
+unzip_path=$(command -v unzip || true)
+if [ -z "$unzip_path" ] && ! command -v python3 >/dev/null 2>&1; then
+    echo "Install unzip or Python 3 to extract the Steam runtime archive." >&2
+    exit 1
+fi
+
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
@@ -19,6 +25,18 @@ curl --fail --location --silent --show-error --retry 3 \
         printf '%s  steamcmd.zip\n' "$checksum" | shasum -a 256 -c -
     fi
 )
-unzip -p "$stage/steamcmd.zip" linux64/steamclient.so > "$stage/steamclient.so"
+if [ -n "$unzip_path" ]; then
+    "$unzip_path" -p "$stage/steamcmd.zip" linux64/steamclient.so > "$stage/steamclient.so"
+else
+    python3 - "$stage/steamcmd.zip" > "$stage/steamclient.so" <<'PY'
+import shutil
+import sys
+from zipfile import ZipFile
+
+with ZipFile(sys.argv[1]) as archive, archive.open("linux64/steamclient.so") as library:
+    shutil.copyfileobj(library, sys.stdout.buffer)
+PY
+fi
+
 mkdir -p "$destination"
 install -m 644 "$stage/steamclient.so" "$destination/steamclient.so"

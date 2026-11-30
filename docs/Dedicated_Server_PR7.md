@@ -74,7 +74,7 @@ python3 Tools/check_pr7.py "/путь/к/исполняемому/файлу" Lo
 
 Для macOS можно добавить `--screenshots`. В Linux используйте графический сеанс или `xvfb-run` с тем же флагом. Для демонстрации с ноутбуков управляйте двумя котами вручную.
 
-Для Steam остановите IP-профиль, чтобы освободить игровой порт. Скрипт с помощью `curl` и `unzip` скачает Linux x86_64 `steamclient.so` из пакета Valve SteamCMD и проверит SHA‑256. Можно задать `ROOF_STEAMCLIENT_PATH` с абсолютным путём к библиотеке из собственной установки SteamCMD. [Steamworks Game Servers](https://partner.steamgames.com/doc/features/multiplayer/game_servers).
+Для Steam остановите IP-профиль, чтобы освободить игровой порт. Скрипт скачает пакет Valve SteamCMD через `curl`, проверит SHA‑256 и извлечёт Linux x86_64 `steamclient.so` через `unzip` либо Python 3. Можно задать `ROOF_STEAMCLIENT_PATH` с абсолютным путём к библиотеке из собственной установки SteamCMD. [Steamworks Game Servers](https://partner.steamgames.com/doc/features/multiplayer/game_servers).
 
 ```sh
 docker compose -f deploy/compose.yaml stop ip
