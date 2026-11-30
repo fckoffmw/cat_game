@@ -1,0 +1,109 @@
+name: PR7 Linux server smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/pr7-smoke.yml
+      - deploy/**
+      - Assets/Rooftop/**
+      - Tools/*pr7*
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linux-server:
+    if: github.head_ref == 'feature/pr7-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ROOF_BIND: 127.0.0.1
+      ROOF_GAME_PORT: 17777
+      ROOF_QUERY_PORT: 27015
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Load candidate builds
+        id: assets
+        run: |
+          mkdir -p Builds Logs/pr7-ci
+          gh release download pr7-rc1 --dir Builds \
+            --pattern 'Rooftop_Server_PR7.tar.gz' --pattern 'Rooftop_LinuxClient_PR7.tar.gz' --pattern 'SHA256SUMS'
+          (
+            cd Builds
+            sha256sum --check --ignore-missing SHA256SUMS
+            tar --exclude='*/._*' -xzf Rooftop_Server_PR7.tar.gz
+            tar --exclude='*/._*' -xzf Rooftop_LinuxClient_PR7.tar.gz
+            chmod +x PR7_LinuxClient/Rooftop.x86_64
+          )
+          docker compose -f deploy/compose.yaml --profile ip --profile steam config --quiet
+      - name: Test IP gameplay and restart policy
+        run: |
+          compose() { docker compose -f deploy/compose.yaml "$@"; }
+          compose up -d --build ip
+          for attempt in {1..45}; do
+            if compose logs ip | grep 'PR7 SERVER_READY' >/dev/null; then break; fi
+            sleep 1
+          done
+          compose logs ip | grep 'PR7 SERVER_READY.*host=False localPlayer=False'
+          xvfb-run -a -s '-screen 0 1440x900x24' env LIBGL_ALWAYS_SOFTWARE=1 \
+            python3 Tools/check_pr7.py Builds/PR7_LinuxClient/Rooftop.x86_64 Logs/pr7-ci --screenshots --port "$ROOF_GAME_PORT"
+          id=$(compose ps -q ip)
+          docker exec "$id" sh -ec 'for proc in /proc/[0-9]*; do
+            if [ "$(cat "$proc/comm" 2>/dev/null)" = Rooftop.x86_64 ]; then
+              kill -KILL "${proc##*/}"
+              exit
+            fi
+          done
+          exit 1'
+          for attempt in {1..40}; do
+            if [ "$(compose logs ip | grep -c 'PR7 SERVER_READY')" -ge 2 ]; then break; fi
+            sleep 1
+          done
+          test "$(compose logs ip | grep -c 'PR7 SERVER_READY')" -ge 2
+          docker inspect -f 'restart_count={{.RestartCount}} user={{.Config.User}}' "$id" | tee Logs/pr7-ci/ip-restart.txt
+          test "$(docker inspect -f '{{.RestartCount}}' "$id")" -ge 1
+          compose stop ip
+          compose logs --no-color ip > Logs/pr7-ci/ip-server.log
+          grep 'PR7 SERVER_STOP_REQUESTED' Logs/pr7-ci/ip-server.log
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$id")" = 0
+      - name: Test Steam registration, query metadata and re-registration
+        if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
+        run: |
+          compose() { docker compose -f deploy/compose.yaml "$@"; }
+          wait_for_logons() {
+            for attempt in {1..45}; do
+              if [ "$(compose logs steam | grep -c 'PR7 STEAM_CONNECTED')" -ge "$1" ]; then return; fi
+              sleep 1
+            done
+            return 1
+          }
+          Tools/fetch_pr7_steam_runtime.sh
+          compose stop ip
+          compose up -d --build steam
+          wait_for_logons 1
+          python3 Tools/query_pr7_steam.py 127.0.0.1 "$ROOF_QUERY_PORT" | tee Logs/pr7-ci/steam-query.txt
+          compose restart steam
+          wait_for_logons 2
+          python3 Tools/query_pr7_steam.py 127.0.0.1 "$ROOF_QUERY_PORT" | tee -a Logs/pr7-ci/steam-query.txt
+          compose stop steam
+          compose logs --no-color steam > Logs/pr7-ci/steam-server.log
+          grep 'PR7 STEAM_STOPPED' Logs/pr7-ci/steam-server.log
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$(compose ps -a -q steam)")" = 0
+      - name: Save logs
+        if: always()
+        run: |
+          mkdir -p Logs/pr7-ci
+          docker compose -f deploy/compose.yaml --profile ip --profile steam logs --no-color > Logs/pr7-ci/docker.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pr7-linux-logs
+          path: Logs/pr7-ci/

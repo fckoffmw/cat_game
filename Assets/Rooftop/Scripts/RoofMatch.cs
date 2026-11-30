@@ -140,6 +140,7 @@ namespace Rooftop
             if (standing.Slot != slot || !bag.TryDeliver()) return false;
             standing.Score++;
             standings[index] = standing;
+            if (!IsHost) Debug.Log($"PR7 FISH_DELIVERED id={bag.OwnerClientId} slot={slot} score={standing.Score}");
             return true;
         }
 
