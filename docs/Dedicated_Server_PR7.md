@@ -6,7 +6,7 @@
 
 Скачайте архивы и `SHA256SUMS` с [релиза ПР‑7 в GitHub](https://github.com/fckoffmw/cat_game/releases/tag/pr7-rc1). Распаковывайте весь пакет, включая `Rooftop_Data`, библиотеки и плагины.
 
-На Linux положите `Rooftop_Server_PR7.tar.gz` и `SHA256SUMS` в `Builds/` внутри клона. Из корня проекта выполните:
+На Linux положите `Rooftop_Server_PR7.tar.gz` и `SHA256SUMS` в `Builds/` внутри клона. Проверьте архив и распакуйте его из корня проекта.
 
 ```sh
 (cd Builds && sha256sum -c --ignore-missing SHA256SUMS && tar -xzf Rooftop_Server_PR7.tar.gz)
@@ -31,7 +31,7 @@ Tools/build_pr7.sh windows
 
 Для иного пути к редактору задайте `UNITY_EXE`. На Windows сервер собирается через `build_linux.bat`. В редакторе доступны **File → Build Profiles → Linux Server → Switch Profile → Development Build → Build**. В Scene List первой должна быть `VentRoof`. Сохраните результат как `Builds/PR7_LinuxServer/Rooftop.x86_64`. Успех командной сборки отмечен `BUILD SUCCESS` в `Logs/pr7-*-build.log`. Серверная цель Unity включает `StandaloneBuildSubtarget.Server`. [Unity 6.3 Dedicated Server](https://docs.unity.com/en-us/engine/6000.3/manual/platform-specific/dedicated-server/build).
 
-Для передачи сборок из корня проекта:
+Упакуйте сборки из корня проекта и запишите их SHA‑256.
 
 ```sh
 tar -czf Builds/Rooftop_Server_PR7.tar.gz -C Builds PR7_LinuxServer
@@ -43,7 +43,7 @@ ditto -c -k --keepParent Builds/PR7_macOS/Rooftop.app Builds/Rooftop_macOS_PR7.z
 
 Нужны Linux x86_64, публичный IPv4, Docker Engine и Compose v2. На VM и в правилах облачной сети откройте входящий **UDP 7777** для игрового трафика. В Steam-профиле дополнительно откройте **UDP 27015** для A2S-запросов к серверу. Для SSH **TCP 22** ограничьте доверенными административными IP на стороне облачной сети. Сервер должен иметь исходящий доступ к Steam. При проверке извне используйте машину вне локальной сети VM.
 
-Из корня проекта на VM:
+Запустите контейнер из корня проекта на VM.
 
 ```sh
 docker compose -f deploy/compose.yaml up -d --build ip
@@ -59,7 +59,7 @@ docker inspect -f 'user={{.Config.User}} restart={{.RestartCount}}' \
   "$(docker compose -f deploy/compose.yaml ps -q ip)"
 ```
 
-Ищите `SERVER_READY scene=VentRoof ... driver=EncryptedTransport host=False localPlayer=False`. Два человека вводят публичный IPv4 и порт в левой панели «Адрес и UDP-порт» и нажимают её кнопку **Подключиться**. Сервер автоматически начнёт раунд с двумя игроками. Командная проверка с Linux-клиентом или исполняемым файлом внутри macOS-приложения:
+Ищите `SERVER_READY scene=VentRoof ... driver=EncryptedTransport host=False localPlayer=False`. Два человека вводят публичный IPv4 и порт в левой панели «Адрес и UDP-порт» и нажимают её кнопку **Подключиться**. Сервер автоматически начнёт раунд с двумя игроками. Для командной проверки подойдёт Linux-клиент или исполняемый файл внутри macOS-приложения.
 
 ```sh
 python3 Tools/check_pr7.py "/путь/к/исполняемому/файлу" Logs/pr7-run --host IPV4_VM --port 7777
@@ -67,7 +67,7 @@ python3 Tools/check_pr7.py "/путь/к/исполняемому/файлу" Lo
 
 Для macOS можно добавить `--screenshots`. Для демонстрации с ноутбуков управляйте двумя котами вручную.
 
-Для Steam остановите IP-профиль, чтобы освободить игровой порт. Скрипт скачает Linux x86_64 `steamclient.so` из пакета Valve SteamCMD и проверит SHA‑256. Можно задать `ROOF_STEAMCLIENT_PATH` с абсолютным путём к библиотеке из собственной установки SteamCMD. [Steamworks Game Servers](https://partner.steamgames.com/doc/features/multiplayer/game_servers).
+Для Steam остановите IP-профиль, чтобы освободить игровой порт. Скрипт с помощью `curl` и `unzip` скачает Linux x86_64 `steamclient.so` из пакета Valve SteamCMD и проверит SHA‑256. Можно задать `ROOF_STEAMCLIENT_PATH` с абсолютным путём к библиотеке из собственной установки SteamCMD. [Steamworks Game Servers](https://partner.steamgames.com/doc/features/multiplayer/game_servers).
 
 ```sh
 docker compose -f deploy/compose.yaml stop ip
@@ -89,7 +89,7 @@ docker compose -f deploy/compose.yaml restart steam
 docker compose -f deploy/compose.yaml logs -f steam
 ```
 
-После второй строки `STEAM_CONNECTED` повторите поиск на одном из Mac. После штатного `docker compose -f deploy/compose.yaml stop steam` сохраните журнал:
+После второй строки `STEAM_CONNECTED` повторите поиск на одном из Mac. После штатного `docker compose -f deploy/compose.yaml stop steam` сохраните журнал.
 
 ```sh
 docker compose -f deploy/compose.yaml logs --no-color steam > Logs/pr7-defense/steam-server.log
@@ -97,7 +97,7 @@ docker compose -f deploy/compose.yaml logs --no-color steam > Logs/pr7-defense/s
 
 При остановке обёртка Docker запрашивает штатное завершение Unity, а Steam снимает рекламу и завершает соединение с каталогом. В логе появляются `SERVER_STOP_REQUESTED` и `STEAM_STOPPED`. Для проверки аварийной политики используйте тестовый контейнер и завершите его игровой процесс изнутри. Compose сохраняет политику `unless-stopped`. Измерьте `RestartCount` и дождитесь новой строки `SERVER_READY`. Команды проверки приведены в [workflow](../.github/workflows/pr7-smoke.yml).
 
-На Mac журнал по умолчанию находится в `~/Library/Logs/DefaultCompany/game_cats/Player.log`. У двух запусков на одном Mac используйте разные файлы через `-logFile`:
+На Mac журнал по умолчанию находится в `~/Library/Logs/DefaultCompany/game_cats/Player.log`. Для двух запусков на одном Mac укажите разные файлы через `-logFile`.
 
 ```sh
 open -n "/путь/к/Rooftop.app" --args -logFile "$HOME/Desktop/pr7-client-A.log"
