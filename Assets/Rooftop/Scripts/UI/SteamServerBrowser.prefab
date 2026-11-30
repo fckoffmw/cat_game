@@ -1737,7 +1737,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 4289197362228916028}
         m_TargetAssemblyTypeName: Rooftop.UI.SteamServerBrowser, Assembly-CSharp
-        m_MethodName: PreviewJoin
+        m_MethodName: JoinOrLeave
         m_Mode: 0
         m_Arguments:
           m_ObjectArgument: {fileID: 0}

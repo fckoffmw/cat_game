@@ -70,7 +70,7 @@ namespace Rooftop.UI.Editor
             Bind(browser, "results", results);
             Bind(browser, "status", status);
             UnityEventTools.AddPersistentListener(search.onClick, browser.Search);
-            UnityEventTools.AddPersistentListener(join.onClick, browser.PreviewJoin);
+            UnityEventTools.AddPersistentListener(join.onClick, browser.JoinOrLeave);
             panel.SetActive(false);
             return panel;
         }

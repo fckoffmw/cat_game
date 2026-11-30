@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -22,14 +23,18 @@ namespace Rooftop.UI
         [SerializeField] TMP_Text status;
 
         readonly IServerDirectory directory = new PreviewServerDirectory();
+        readonly IClientSession clientSession = new PreviewClientSession();
         readonly List<Button> rows = new();
-        CancellationTokenSource search;
+        CancellationTokenSource operation;
         ServerListing selection;
+        ServerListing activeSession;
+        TMP_Text joinCaption;
 
         void OnEnable()
         {
+            joinCaption = joinButton.GetComponentInChildren<TMP_Text>();
             ClearResults();
-            searchButton.interactable = true;
+            RefreshControls();
             status.richText = false;
             status.text = "Нажмите кнопку поиска.";
             if (EventSystem.current) EventSystem.current.SetSelectedGameObject(searchButton.gameObject);
@@ -37,44 +42,97 @@ namespace Rooftop.UI
 
         void OnDisable()
         {
-            var pending = search;
-            search = null;
+            var pending = operation;
+            operation = null;
             pending?.Cancel();
+            activeSession = null;
         }
 
-        public async void Search()
+        public void Search()
         {
-            if (!isActiveAndEnabled || search != null) return;
-            using var request = new CancellationTokenSource();
-            search = request;
+            if (!CanStart() || activeSession != null) return;
             ClearResults();
-            searchButton.interactable = false;
-            status.text = "Поиск серверов…";
-
-            try
+            RunOperation("Поиск серверов…", "Не удалось найти серверы. Повторите поиск.", async token =>
             {
-                var servers = await directory.SearchAsync(request.Token);
-                if (search != request) return;
+                var servers = await directory.SearchAsync(token);
+                token.ThrowIfCancellationRequested();
                 foreach (var server in servers)
                     if (server.Tags.Contains(ProjectTag) && server.Tags.Contains(BuildTag)) AddRow(server);
                 status.text = rows.Count == 0 ? "Подходящих серверов нет." : $"Серверов найдено: {rows.Count}";
                 results.verticalNormalizedPosition = 1;
+            });
+        }
+
+        public void JoinOrLeave()
+        {
+            if (!CanStart()) return;
+            if (activeSession != null)
+            {
+                RunOperation("Выход из сессии…", "Не удалось выйти. Повторите попытку.", async token =>
+                {
+                    await clientSession.LeaveAsync(token);
+                    token.ThrowIfCancellationRequested();
+                    activeSession = null;
+                    status.text = "Вы вышли из тестовой сессии. Можно войти снова.";
+                });
+                return;
+            }
+
+            var server = selection;
+            if (server == null || server.IsFull) return;
+            RunOperation("Подключение…", "Ошибка подключения. Повторите попытку.", async token =>
+            {
+                var result = await clientSession.JoinAsync(server, token);
+                token.ThrowIfCancellationRequested();
+                if (result != SessionJoinResult.Connected)
+                {
+                    status.text = "Сервер больше недоступен. Обновите список.";
+                    selection = null;
+                    return;
+                }
+                activeSession = server;
+                status.text = $"Тестовый вход выполнен.\nАдрес: {server.Host}:{server.GamePort}";
+            });
+        }
+
+        bool CanStart() => isActiveAndEnabled && operation == null;
+
+        async void RunOperation(string progress, string failure, Func<CancellationToken, Task> run)
+        {
+            using var request = new CancellationTokenSource();
+            operation = request;
+            status.text = progress;
+            RefreshControls();
+            try
+            {
+                await run(request.Token);
             }
             catch (OperationCanceledException) when (request.IsCancellationRequested) { }
             catch (Exception error)
             {
-                if (search != request) return;
+                if (operation != request) return;
                 Debug.LogException(error, this);
-                status.text = "Не удалось найти серверы. Повторите поиск.";
+                status.text = failure;
             }
             finally
             {
-                if (search == request)
+                if (operation == request)
                 {
-                    search = null;
-                    searchButton.interactable = true;
+                    operation = null;
+                    RefreshControls();
                 }
             }
+        }
+
+        void RefreshControls()
+        {
+            bool waiting = operation != null;
+            bool joined = activeSession != null;
+            searchButton.interactable = !waiting && !joined;
+            joinButton.interactable = !waiting && (joined || (selection != null && !selection.IsFull));
+            backButton.interactable = !joined;
+            joinCaption.text = joined ? "Выйти из сессии" : "Проверить вход";
+            foreach (var row in rows) row.interactable = !waiting && !joined;
         }
 
         void ClearResults()
@@ -103,17 +161,12 @@ namespace Rooftop.UI
 
         void Select(ServerListing server)
         {
+            if (!CanStart() || activeSession != null) return;
             selection = server;
-            joinButton.interactable = !server.IsFull;
+            RefreshControls();
             status.text = server.IsFull ? "Сервер заполнен." : $"Выбран сервер {server.Name}.";
             if (EventSystem.current && joinButton.interactable)
                 EventSystem.current.SetSelectedGameObject(joinButton.gameObject);
-        }
-
-        public void PreviewJoin()
-        {
-            if (selection == null || selection.IsFull) return;
-            status.text = $"Тестовый адрес: {selection.Host}:{selection.GamePort}.\nПодключение не выполняется.";
         }
 
         public void SetBackAction(UnityEngine.Events.UnityAction goBack) => backButton.onClick.AddListener(goBack);

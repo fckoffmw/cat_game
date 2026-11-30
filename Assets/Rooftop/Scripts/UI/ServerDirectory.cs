@@ -35,6 +35,33 @@ namespace Rooftop.UI
         Task<IReadOnlyList<ServerListing>> SearchAsync(CancellationToken token);
     }
 
+    internal enum SessionJoinResult
+    {
+        Connected,
+        ServerUnavailable
+    }
+
+    internal interface IClientSession
+    {
+        Task<SessionJoinResult> JoinAsync(ServerListing server, CancellationToken token);
+        Task LeaveAsync(CancellationToken token);
+    }
+
+    internal sealed class PreviewClientSession : IClientSession
+    {
+        internal const ushort UnavailablePort = 7780;
+
+        public async Task<SessionJoinResult> JoinAsync(ServerListing server, CancellationToken token)
+        {
+            await Task.Delay(450, token);
+            return server.GamePort == UnavailablePort
+                ? SessionJoinResult.ServerUnavailable
+                : SessionJoinResult.Connected;
+        }
+
+        public Task LeaveAsync(CancellationToken token) => Task.Delay(250, token);
+    }
+
     internal sealed class PreviewServerDirectory : IServerDirectory
     {
         readonly ServerListing[] servers =
@@ -42,6 +69,8 @@ namespace Rooftop.UI
             new("Rooftop", "VentRoof", "127.0.0.1", 7777, 1, 3,
                 new[] { SteamServerBrowser.ProjectTag, SteamServerBrowser.BuildTag }),
             new("Rooftop (заполнен)", "VentRoof", "127.0.0.1", 7778, 3, 3,
+                new[] { SteamServerBrowser.ProjectTag, SteamServerBrowser.BuildTag }),
+            new("Rooftop (недоступен)", "VentRoof", "127.0.0.1", PreviewClientSession.UnavailablePort, 0, 3,
                 new[] { SteamServerBrowser.ProjectTag, SteamServerBrowser.BuildTag }),
             new("Rooftop (старая версия)", "VentRoof", "127.0.0.1", 7779, 0, 3,
                 new[] { SteamServerBrowser.ProjectTag, "build_pr6" })
