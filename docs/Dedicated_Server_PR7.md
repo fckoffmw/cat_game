@@ -6,6 +6,13 @@
 
 Скачайте архивы и `SHA256SUMS` с [релиза ПР‑7 в GitHub](https://github.com/fckoffmw/cat_game/releases/tag/pr7-rc1). Распаковывайте весь пакет, включая `Rooftop_Data`, библиотеки и плагины.
 
+На VM возьмите конфигурацию Docker из ветки итогового PR.
+
+```sh
+git clone --branch feature/pr7-integration https://github.com/fckoffmw/cat_game.git
+cd cat_game
+```
+
 На Linux положите `Rooftop_Server_PR7.tar.gz` и `SHA256SUMS` в `Builds/` внутри клона. Проверьте архив и распакуйте его из корня проекта.
 
 ```sh
