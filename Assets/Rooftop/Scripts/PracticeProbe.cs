@@ -44,11 +44,11 @@ namespace Rooftop
             Debug.Log($"CLIENT_READY id={cat.OwnerClientId} x={cat.transform.position.x:F2} fish={count} players={FindObjectsByType<PracticeCat>(FindObjectsSortMode.None).Length}");
             if (args.Contains("-fishTrial"))
             {
-                int visible = FindObjectsByType<RoofFish>(FindObjectsSortMode.None).Count(f => f.GetComponent<Renderer>().enabled);
+                int visible = FindObjectsByType<RoofFish>(FindObjectsSortMode.None).Count(f => f.IsVisible);
                 Debug.Log($"FISH_CLIENT visible={visible} id={manager.LocalClientId}");
                 if (count != 60 || visible != 59) throw new Exception("Late or initial fish state differs");
                 yield return new WaitUntil(() => FindObjectsByType<RoofFish>(FindObjectsSortMode.None)
-                    .All(f => f.GetComponent<Renderer>().enabled));
+                    .All(f => f.IsVisible));
                 Debug.Log("FISH_CLIENT restored=60");
                 yield break;
             }
