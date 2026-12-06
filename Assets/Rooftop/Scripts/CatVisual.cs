@@ -11,10 +11,11 @@ namespace Rooftop
         [SerializeField, Min(.01f)] float offsetSpeed = 2;
 
         static readonly int Speed = Animator.StringToHash("Speed");
+        const float SpeedSmoothing = .08f;
         PracticeCat cat;
         CharacterController controller;
         Vector3 restPosition, previousPosition;
-        float offset;
+        float offset, planarSpeed;
 
         void Awake()
         {
@@ -23,7 +24,11 @@ namespace Rooftop
             if (visual) restPosition = visual.localPosition;
         }
 
-        void OnEnable() => previousPosition = transform.position;
+        void OnEnable()
+        {
+            previousPosition = transform.position;
+            planarSpeed = 0;
+        }
 
         void LateUpdate()
         {
@@ -31,13 +36,19 @@ namespace Rooftop
             previousPosition = transform.position;
             if (!visual || !cat.IsSpawned) return;
 
-            bool simulatedLocally = cat.IsServer || cat.IsOwner;
-            Vector3 velocity = controller.enabled && simulatedLocally
-                ? controller.velocity
-                : displacement / Mathf.Max(Time.deltaTime, .0001f);
-            velocity.y = 0;
-            if (animator) animator.SetFloat(Speed, velocity.magnitude, .1f, Time.deltaTime);
+            // Sample the motion shown on screen for both fixed-step players and remote proxies.
+            float dt = Time.deltaTime;
+            if (animator && dt > 0)
+            {
+                displacement.y = 0;
+                float distance = displacement.magnitude;
+                // Ignore spawn/reset warps which would otherwise look like a burst of running.
+                float observedSpeed = distance <= Mathf.Max(.75f, 10f * dt) ? distance / dt : 0;
+                planarSpeed = Mathf.Lerp(planarSpeed, observedSpeed, 1 - Mathf.Exp(-dt / SpeedSmoothing));
+                animator.SetFloat(Speed, planarSpeed);
+            }
 
+            bool simulatedLocally = cat.IsServer || cat.IsOwner;
             // Remote proxies have a disabled controller and no replicated grounded field.
             bool onGround = simulatedLocally ? cat.IsGrounded() : Physics.Raycast(
                 transform.TransformPoint(controller.center), Vector3.down,

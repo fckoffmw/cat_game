@@ -32,6 +32,11 @@ namespace Rooftop.UI.Editor
             {
                 if (!existing.GetComponent<MainMenuUI>())
                     throw new InvalidOperationException("GameUICanvas already exists without MainMenuUI; nothing changed.");
+                if (AddRoundCountdown(existing.transform))
+                {
+                    EditorSceneManager.MarkSceneDirty(scene);
+                    if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Failed to save VentRoof.");
+                }
                 InstallServerBrowser();
                 Selection.activeGameObject = existing;
                 return;
@@ -108,6 +113,8 @@ namespace Rooftop.UI.Editor
             victoryPanel.SetActive(false);
             board.SetActive(false);
 
+            AddRoundCountdown(root.transform);
+
             // Existing input modules and EventSystems are left intact.
             if (!UnityEngine.Object.FindFirstObjectByType<EventSystem>())
             {
@@ -123,6 +130,44 @@ namespace Rooftop.UI.Editor
             InstallServerBrowser();
             Selection.activeGameObject = root;
             Debug.Log("Game UI created and saved in VentRoof. Scoreboard is a placeholder; call VictoryUI.ShowResult from a future public match adapter.");
+        }
+
+        static bool AddRoundCountdown(Transform canvas)
+        {
+            if (canvas.GetComponentInChildren<RoundCountdownUI>(true)) return false;
+            font = PrepareFont();
+            var obj = new GameObject("RoundCountdown", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+            obj.transform.SetParent(canvas, false);
+            var rect = (RectTransform)obj.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, 1f);
+            rect.anchoredPosition = new Vector2(0, -26);
+            rect.sizeDelta = new Vector2(248, 132);
+            var background = obj.GetComponent<Image>();
+            background.color = new Color(.035f, .05f, .085f, .94f);
+            background.raycastTarget = false;
+            var group = obj.GetComponent<CanvasGroup>();
+            group.alpha = 0;
+            group.interactable = false;
+            group.blocksRaycasts = false;
+
+            var caption = Label("До конца раунда", obj.transform, 23, 30);
+            var digit = Label("5", obj.transform, 78, 88);
+            digit.fontStyle = FontStyles.Bold;
+            AnchorCountdownLabel(caption.rectTransform, 9, 30);
+            AnchorCountdownLabel(digit.rectTransform, 37, 88);
+            var countdown = obj.AddComponent<RoundCountdownUI>();
+            obj.GetComponent<AudioSource>().playOnAwake = false;
+            Bind(countdown, "digit", digit);
+            Undo.RegisterCreatedObjectUndo(obj, "Add round countdown");
+            return true;
+        }
+
+        static void AnchorCountdownLabel(RectTransform label, float top, float height)
+        {
+            label.anchorMin = new Vector2(0f, 1f);
+            label.anchorMax = new Vector2(1f, 1f);
+            label.offsetMin = new Vector2(12f, -top - height);
+            label.offsetMax = new Vector2(-12f, -top);
         }
 
         static TMP_FontAsset PrepareFont()

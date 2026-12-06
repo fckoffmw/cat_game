@@ -6,6 +6,10 @@ namespace Rooftop
     [RequireComponent(typeof(NetworkObject))]
     public sealed class RoofFish : NetworkBehaviour
     {
+        [SerializeField] GameObject presentation;
+
+        internal bool IsVisible => presentation.activeSelf;
+
         // Available -> carried by one player -> waiting at the original spawn -> available.
         const ulong Available = ulong.MaxValue;
         const ulong Respawning = ulong.MaxValue - 1;
@@ -40,8 +44,9 @@ namespace Rooftop
 
         void ShowState(ulong previous, ulong current)
         {
-            GetComponent<Renderer>().enabled = current == Available;
-            GetComponent<Collider>().enabled = current == Available;
+            bool visible = current == Available;
+            presentation.SetActive(visible);
+            GetComponent<Collider>().enabled = visible;
         }
 
         void OnTriggerStay(Collider other)
