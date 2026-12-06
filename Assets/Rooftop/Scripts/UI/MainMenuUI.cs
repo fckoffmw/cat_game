@@ -12,11 +12,14 @@ namespace Rooftop.UI
         [SerializeField] VictoryUI victory;
         [SerializeField] GameObject scoreboard;
         [SerializeField] TMP_Text status;
-        bool wasListening;
+        [SerializeField] SteamServerBrowser steamBrowser;
+        bool wasInGame;
+        bool wasSteam;
 
         void Start()
         {
             settings.Initialize();
+            if (steamBrowser) steamBrowser.SetBackAction(Show);
             Show();
         }
 
@@ -24,14 +27,29 @@ namespace Rooftop.UI
         {
             var manager = NetworkManager.Singleton;
             bool listening = manager && manager.IsListening;
-            if (listening)
+            bool usingSteam = listening && manager.NetworkConfig.NetworkTransport is SteamSocketsTransport;
+            bool inGame = listening && (!usingSteam || manager.IsConnectedClient);
+            if (inGame)
             {
                 panel.SetActive(false);
+                if (steamBrowser && steamBrowser.gameObject.activeSelf && (!usingSteam || !steamBrowser.OperationPending))
+                    steamBrowser.gameObject.SetActive(false);
                 settings.Hide();
+                wasInGame = true;
+                wasSteam = usingSteam;
             }
-            else if (wasListening) Show();
-            if (scoreboard) scoreboard.SetActive(listening);
-            wasListening = listening;
+            else if (wasInGame && !listening)
+            {
+                wasInGame = false;
+                Show();
+                if (wasSteam && steamBrowser)
+                {
+                    OpenSteamBrowser();
+                    steamBrowser.ShowAfterDisconnect(manager ? manager.DisconnectReason : "");
+                    Debug.Log("PR7 STEAM_SESSION_ENDED");
+                }
+            }
+            if (scoreboard) scoreboard.SetActive(inGame && !RoofMatch.Instance);
         }
 
         public void CreateGame() => StartSession(true);
@@ -60,6 +78,13 @@ namespace Rooftop.UI
             else SetStatus("Не удалось запустить соединение.");
         }
 
+        public void OpenSteamBrowser()
+        {
+            if (!steamBrowser) return;
+            panel.SetActive(false);
+            steamBrowser.gameObject.SetActive(true);
+        }
+
         public void OpenSettings()
         {
             panel.SetActive(false);
@@ -68,6 +93,7 @@ namespace Rooftop.UI
 
         public void Show()
         {
+            if (steamBrowser) steamBrowser.gameObject.SetActive(false);
             settings.Hide();
             victory.Hide();
             panel.SetActive(true);
